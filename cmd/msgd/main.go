@@ -1,7 +1,44 @@
 package main
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/marquesch/msgcli/internal/socket"
+)
 
 func main() {
-	fmt.Println("Hello from msgd!")
+	server, err := socket.NewServer("/tmp/msgd", 5)
+	if err != nil {
+		panic(err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	chann := server.Serve(ctx)
+
+	done := false
+
+	for !done {
+		select {
+		case conn := <-chann:
+			defer conn.Close()
+			payload, err := conn.Read()
+			if err != nil {
+				panic(err)
+			}
+			fmt.Printf("%s <-\n", strings.TrimSpace(string(payload)))
+			ackMsg := []byte("ack")
+			fmt.Printf("%s ->\n", ackMsg)
+
+			conn.Write([]byte(ackMsg))
+		case <-ctx.Done():
+			done = true
+		}
+	}
 }
