@@ -28,7 +28,7 @@ func main() {
 		select {
 		case conn := <-chann:
 			defer conn.Close()
-			payload, err := conn.Read()
+			payload, err := conn.Receive()
 			if err != nil {
 				panic(err)
 			}
@@ -36,7 +36,7 @@ func main() {
 			ackMsg := []byte("ack")
 			fmt.Printf("%s ->\n", ackMsg)
 
-			conn.Write([]byte(ackMsg))
+			conn.Send([]byte(ackMsg))
 		case <-ctx.Done():
 			done = true
 		}

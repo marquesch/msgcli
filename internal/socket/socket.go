@@ -22,7 +22,7 @@ func (c *Connection) Close() error {
 	return c.conn.Close()
 }
 
-func (c *Connection) Write(payload []byte) error {
+func (c *Connection) Send(payload []byte) error {
 	var header [4]byte
 	binary.BigEndian.PutUint32(header[:], uint32(len(payload)))
 
@@ -35,9 +35,12 @@ func (c *Connection) Write(payload []byte) error {
 	return nil
 }
 
-func (c *Connection) Read() ([]byte, error) {
+func (c *Connection) Receive() ([]byte, error) {
 	var header [4]byte
 	if _, err := io.ReadFull(c.conn, header[:]); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("failed to read payload size: %w", err)
 	}
 
@@ -48,6 +51,9 @@ func (c *Connection) Read() ([]byte, error) {
 
 	b := make([]byte, length)
 	if _, err := io.ReadFull(c.conn, b); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("failed to read payload : %w", err)
 	}
 

@@ -30,12 +30,12 @@ func main() {
 
 	input := strings.TrimSpace(getStdin())
 	fmt.Printf("%s ->\n", input)
-	err = conn.Write([]byte(input))
+	err = conn.Send([]byte(input))
 	if err != nil {
 		panic(err)
 	}
 
-	b, err := conn.Read()
+	b, err := conn.Receive()
 	if err != nil {
 		panic(err)
 	}

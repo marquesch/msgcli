@@ -16,7 +16,7 @@ func (s *Server) Serve(ctx context.Context) chan *Connection {
 	chann := make(chan *Connection, s.concurrency)
 	stop := context.AfterFunc(ctx, func() { _ = s.listener.Close() })
 
-	go func() error {
+	go func() {
 		defer stop()
 		for {
 			conn, err := s.listener.Accept()
@@ -24,11 +24,10 @@ func (s *Server) Serve(ctx context.Context) chan *Connection {
 				if errors.Is(err, net.ErrClosed) && ctx.Err() != nil {
 					break
 				}
-				return fmt.Errorf("error serving: %w", err)
+				return
 			}
 			chann <- newConnection(conn)
 		}
-		return nil
 	}()
 
 	return chann
