@@ -10,19 +10,25 @@ import (
 
 const maxPayloadSize = 10 * 1024 * 1024
 
-type Connection struct {
+type Connection interface {
+	Close() error
+	Send([]byte) error
+	Receive() ([]byte, error)
+}
+
+type UnixConnection struct {
 	conn net.Conn
 }
 
-func newConnection(conn net.Conn) *Connection {
-	return &Connection{conn: conn}
+func newUnixConnection(conn net.Conn) *UnixConnection {
+	return &UnixConnection{conn: conn}
 }
 
-func (c *Connection) Close() error {
+func (c *UnixConnection) Close() error {
 	return c.conn.Close()
 }
 
-func (c *Connection) Send(payload []byte) error {
+func (c *UnixConnection) Send(payload []byte) error {
 	var header [4]byte
 	binary.BigEndian.PutUint32(header[:], uint32(len(payload)))
 
@@ -35,7 +41,7 @@ func (c *Connection) Send(payload []byte) error {
 	return nil
 }
 
-func (c *Connection) Receive() ([]byte, error) {
+func (c *UnixConnection) Receive() ([]byte, error) {
 	var header [4]byte
 	if _, err := io.ReadFull(c.conn, header[:]); err != nil {
 		if errors.Is(err, io.EOF) {

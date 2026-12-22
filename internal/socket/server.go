@@ -7,37 +7,42 @@ import (
 	"net"
 )
 
-type Server struct {
+type Server interface {
+	Serve(context.Context) chan Connection
+}
+
+type UnixServer struct {
 	listener    net.Listener
 	concurrency int
 }
 
-func (s *Server) Serve(ctx context.Context) chan *Connection {
-	chann := make(chan *Connection, s.concurrency)
-	stop := context.AfterFunc(ctx, func() { _ = s.listener.Close() })
+func NewServer(filePath string, concurrency int) (Server, error) {
+	l, err := net.Listen("unix", filePath)
+	if err != nil {
+		return nil, fmt.Errorf("error creating server: %w", err)
+	}
+
+	return &UnixServer{listener: l, concurrency: concurrency}, nil
+}
+
+func (s *UnixServer) Serve(ctx context.Context) chan Connection {
+	chann := make(chan Connection, s.concurrency)
+	stop := context.AfterFunc(ctx, func() { fmt.Println("cancelled"); _ = s.listener.Close() })
 
 	go func() {
 		defer stop()
 		for {
 			conn, err := s.listener.Accept()
 			if err != nil {
-				if errors.Is(err, net.ErrClosed) && ctx.Err() != nil {
+				if errors.Is(err, net.ErrClosed) {
 					break
 				}
-				return
+				fmt.Printf("got error while accepting: %s", err.Error())
 			}
-			chann <- newConnection(conn)
+			chann <- newUnixConnection(conn)
 		}
+		close(chann)
 	}()
 
 	return chann
-}
-
-func NewServer(filePath string, concurrency int) (*Server, error) {
-	l, err := net.Listen("unix", filePath)
-	if err != nil {
-		return nil, fmt.Errorf("error creating server: %w", err)
-	}
-
-	return &Server{listener: l, concurrency: concurrency}, nil
 }
